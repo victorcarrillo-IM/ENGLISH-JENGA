@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EFL A1 Language Roulette</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for the roulette wheel and responsiveness */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f7f7;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        #wheelCanvas {
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            border-radius: 50%;
+            border: 10px solid #333;
+            /* SPIN TIME: 2.5s */
+            transition: transform 2.5s cubic-bezier(0.2, 0.8, 0.7, 1); 
+        }
+
+        #spinnerContainer {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            margin-bottom: 20px;
+        }
+
+        #indicator {
+            position: absolute;
+            top: -20px; /* Position above the wheel */
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 15px solid transparent;
+            border-right: 15px solid transparent;
+            border-bottom: 25px solid #ff4136; /* Bright red pointer */
+            z-index: 100;
+        }
+
+        .option-button {
+            padding: 10px 15px;
+            border-radius: 10px;
+            background-color: #ebf8ff; /* Light blue background */
+            color: #2b6cb0;
+            font-weight: 600;
+            transition: background-color 0.15s, transform 0.15s;
+        }
+        .option-button:hover {
+            background-color: #c4f1f9;
+        }
+        .option-button:active {
+            transform: scale(0.98);
+        }
+
+        /* Styling for the combined input area */
+        #inputArea {
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 15px;
+            background-color: #ffffff;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        @media (min-width: 640px) {
+            #spinnerContainer {
+                width: 450px;
+                height: 450px;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex flex-col p-4">
+
+    <div class="max-w-4xl w-full flex flex-col items-center">
+        <h1 class="text-3xl font-bold text-gray-800 mb-6 text-center">EFL A1 Language Challenge Roulette</h1>
+
+        <!-- Legend -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm mb-6 p-4 bg-white rounded-xl shadow-lg w-full max-w-lg">
+            <span class="flex items-center"><div class="w-4 h-4 rounded-full mr-2" style="background-color: #38a169;"></div> Vocabulary (Green)</span>
+            <span class="flex items-center"><div class="w-4 h-4 rounded-full mr-2" style="background-color: #ecc94b;"></div> Vocabulary (Yellow)</span>
+            <span class="flex items-center"><div class="w-4 h-4 rounded-full mr-2" style="background-color: #e53e3e;"></div> Present Perfect (Red)</span>
+            <span class="flex items-center"><div class="w-4 h-4 rounded-full mr-2" style="background-color: #805ad5;"></div> Articles (Purple)</span>
+            <span class="flex items-center"><div class="w-4 h-4 rounded-full mr-2" style="background-color: #3182ce;"></div> Simple Past (Blue)</span>
+            <span class="flex items-center"><div class="w-4 h-4 rounded-full mr-2" style="background-color: #2b6cb0;"></div> Simple Past (Dark Blue)</span>
+        </div>
+
+
+        <!-- Roulette Wheel Container -->
+        <div id="spinnerContainer" class="relative">
+            <div id="indicator"></div>
+            <canvas id="wheelCanvas" class="w-full h-full"></canvas>
+        </div>
+
+        <!-- Spin Button -->
+        <button id="spinButton"
+            class="mt-4 px-8 py-3 bg-indigo-600 text-white font-bold text-lg rounded-full shadow-xl hover:bg-indigo-700 transition duration-300 transform active:scale-95 disabled:opacity-50"
+            onclick="spinWheel()">
+            Spin the Wheel!
+        </button>
+
+        <!-- Result Display -->
+        <div id="resultBox" class="mt-8 p-6 bg-white rounded-xl shadow-2xl w-full max-w-lg min-h-[100px] flex flex-col justify-center items-center transition-colors duration-500">
+            <p id="resultTopic" class="text-lg font-semibold text-gray-800 mb-2">Topic: Ready to learn!</p>
+            <p id="resultText" class="text-2xl font-extrabold text-indigo-800 text-center">Click 'Spin the Wheel!' to start the challenge.</p>
+        </div>
+
+        <!-- Answer Feedback Controls -->
+        <div id="feedbackControls" class="mt-4 w-full max-w-lg hidden">
+            <p id="instructionText" class="text-center text-sm mb-4 text-gray-600 font-semibold">**HINT:** Select the correct word from the options below and type it in the box to submit:</p>
+            
+            <!-- Multiple Choice Buttons (as Hints) -->
+            <div id="optionsContainer" class="grid grid-cols-2 gap-4 mb-4">
+                <!-- Buttons populated by JavaScript -->
+            </div>
+            
+            <!-- Typing Input Area -->
+            <div id="inputArea" class="flex flex-col sm:flex-row space-y-3 sm:space-y-0 sm:space-x-4">
+                <input type="text" id="answerInput" placeholder="Type your answer here..."
+                       class="flex-1 p-3 border-2 border-gray-300 rounded-xl focus:border-indigo-500 transition duration-150 text-gray-800 shadow-inner">
+                <button id="submitButton"
+                    class="sm:w-1/3 py-3 bg-indigo-600 text-white font-bold rounded-xl shadow-md hover:bg-indigo-700 transition duration-150 transform active:scale-95"
+                    onclick="submitAnswer()">
+                    Submit Answer
+                </button>
+            </div>
+
+            <p id="answerFeedback" class="text-center mt-4 font-semibold"></p>
+        </div>
+
+        <!-- Custom Modal for Errors/Messages (instead of alert) -->
+        <div id="messageModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center p-4 z-50">
+            <div class="bg-white p-6 rounded-xl shadow-2xl max-w-sm w-full">
+                <h3 id="modalTitle" class="text-xl font-bold text-red-600 mb-3">Error</h3>
+                <p id="modalMessage" class="text-gray-700">An unexpected error occurred.</p>
+                <button onclick="closeModal()" class="mt-4 w-full px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('wheelCanvas');
+        const ctx = canvas.getContext('2d');
+        const spinButton = document.getElementById('spinButton');
+        const resultTopic = document.getElementById('resultTopic');
+        const resultText = document.getElementById('resultText');
+        const resultBox = document.getElementById('resultBox');
+        const optionsContainer = document.getElementById('optionsContainer');
+        const answerInput = document.getElementById('answerInput');
+        const answerFeedback = document.getElementById('answerFeedback');
+        const feedbackControls = document.getElementById('feedbackControls');
+
+        let isSpinning = false;
+        const spinDuration = 2500; // 2.5s spin
+        const segmentCount = 40;
+        const segmentAngle = (2 * Math.PI) / segmentCount;
+        let currentQuestionId = null; 
+        let currentQuestionColor = '#ffffff'; 
+        let currentCorrectAnswer = ''; 
+
+        // Hex color codes mapped to categories
+        const segmentColorsMap = {
+            'Green': '#38a169', 
+            'Yellow': '#ecc94b', 
+            'Red': '#e53e3e', 
+            'Purple': '#805ad5', 
+            'Blue': '#3182ce', 
+            'Dark Blue': '#2b6cb0',
+        };
+        
+        // Color sequence for the 40 segments
+        const segmentColorSequence = [
+            'Green', 'Yellow', 'Red', 'Purple', 'Blue', 'Dark Blue', 
+            'Green', 'Yellow', 'Red', 'Purple', 'Blue', 'Dark Blue', 
+            'Green', 'Yellow', 'Red', 'Purple', 'Blue', 'Dark Blue', 
+            'Green', 'Yellow', 'Red', 'Purple', 'Blue', 'Dark Blue', 
+            'Green', 'Yellow', 'Red', 'Purple', 'Blue', 'Dark Blue', 
+            'Green', 'Yellow', 'Red', 'Purple', 'Blue', 'Dark Blue', 
+            'Green', 'Yellow', 'Red', 'Purple' 
+        ];
+
+        // 40 A1-level questions/tasks with options and a definitive primary answer.
+        const initialQuestions = [
+            // Segment 1 (Green V - Subjects)
+            { text: "Fill in the blank: I like to study planets in my ___ class.", category: "Vocabulary (Subjects)", color: 'Green', options: ["Geography", "Drama", "History", "Music"] },
+            // Segment 2 (Yellow V - Subjects)
+            { text: "Which school subject is mostly about numbers?", category: "Vocabulary (Subjects)", color: 'Yellow', options: ["Math", "English", "Science", "PE"] },
+            // Segment 3 (Red PP - Time Expressions)
+            { text: "I haven't finished my homework ___ .", category: "Present Perfect (yet/already)", color: 'Red', options: ["yet", "already", "for", "since"] },
+            // Segment 4 (Purple A - Articles)
+            { text: "He works as ___ engineer.", category: "Articles (a, an, the, -)", color: 'Purple', options: ["an", "a", "the", "-"] },
+            // Segment 5 (Blue SP - Irregular Verb)
+            { text: "I ___ to the shop yesterday. (verb: go)", category: "Simple Past", color: 'Blue', options: ["went", "go", "goed", "gone"] },
+            // Segment 6 (Dark Blue SP - Regular Verb)
+            { text: "We ___ TV last night. (verb: watch)", category: "Simple Past", color: 'Dark Blue', options: ["watched", "watch", "watchs", "was watching"] },
+            
+            // Segment 7 (Green V - Verbs)
+            { text: "Fill the blank: I ___ in ghosts!", category: "Vocabulary (Verbs)", color: 'Green', options: ["believe", "guess", "realize", "wonder"] },
+            // Segment 8 (Yellow V - Subjects)
+            { text: "Fill in the blank: We draw and paint in ___ class.", category: "Vocabulary (Subjects)", color: 'Yellow', options: ["Art education", "Design and technology", "IT", "PE"] },
+            // Segment 9 (Red PP - Time Expressions)
+            { text: "She has lived here ___ 2020.", category: "Present Perfect (for/since)", color: 'Red', options: ["since", "for", "already", "yet"] },
+            // Segment 10 (Purple A - Articles)
+            { text: "I like to drink ___ water.", category: "Articles (a, an, the, -)", color: 'Purple', options: ["-", "the", "a", "an"] },
+            // Segment 11 (Blue SP - Question form)
+            { text: "Choose the correct question: You ate pizza.", category: "Simple Past", color: 'Blue', options: ["Did you eat pizza?", "Do you ate pizza?", "Did you ate pizza?", "Do you eat pizza?"] },
+            // Segment 12 (Dark Blue SP - Verb 'to be')
+            { text: "She ___ happy when she saw the present. (verb: be)", category: "Simple Past", color: 'Dark Blue', options: ["was", "were", "is", "be"] },
+
+            // Segment 13 (Green V - Verbs)
+            { text: "What do you need to do to understand a hard problem?", category: "Vocabulary (Verbs)", color: 'Green', options: ["concentrate", "suppose", "imagine", "believe"] },
+            // Segment 14 (Yellow V - Verbs)
+            { text: "Fill in the blank: I ___ the answer is 'ten', but I'm not sure.", category: "Vocabulary (Verbs)", color: 'Yellow', options: ["guess", "realize", "remember", "recognize"] },
+            // Segment 15 (Red PP - Time Expressions)
+            { text: "We have ___ finished our lunch.", category: "Present Perfect (just/already)", color: 'Red', options: ["just", "yet", "since", "for"] },
+            // Segment 16 (Purple A - Articles)
+            { text: "The sun is shining in ___ sky.", category: "Articles (a, an, the, -)", color: 'Purple', options: ["the", "a", "an", "-"] },
+            // Segment 17 (Blue SP - Regular Verb)
+            { text: "Fill the blank: They ___ their homework. (verb: finish)", category: "Simple Past", color: 'Blue', options: ["finished", "finish", "finishes", "finishd"] },
+            // Segment 18 (Dark Blue SP - Regular Verb)
+            { text: "My family ___ to Spain last summer. (verb: travel)", category: "Simple Past", color: 'Dark Blue', options: ["travelled", "travel", "traveled", "travelling"] },
+
+            // Segment 19 (Green V - Subjects)
+            { text: "Which subject involves running and sports?", category: "Vocabulary (Subjects)", color: 'Green', options: ["PE", "IT", "Music", "Science"] },
+            // Segment 20 (Yellow V - Verbs)
+            { text: "Fill the blank: I cannot ___ what I said yesterday.", category: "Vocabulary (Verbs)", color: 'Yellow', options: ["remember", "concentrate", "guess", "imagine"] },
+            // Segment 21 (Red PP - Time Expressions)
+            { text: "I haven't seen her ___ two years.", category: "Present Perfect (for/since)", color: 'Red', options: ["for", "since", "yet", "already"] },
+            // Segment 22 (Purple A - Articles)
+            { text: "My brother is ___ tallest in his class.", category: "Articles (a, an, the, -)", color: 'Purple', options: ["the", "a", "an", "-"] },
+            // Segment 23 (Blue SP - Regular Verb)
+            { text: "The film ___ at 9 pm. (verb: start)", category: "Simple Past", color: 'Blue', options: ["started", "start", "starts", "starting"] },
+            // Segment 24 (Dark Blue SP - Irregular Verb)
+            { text: "Change to past tense: 'He writes a letter.'", category: "Simple Past", color: 'Dark Blue', options: ["wrote", "write", "written", "writes"] },
+
+            // Segment 25 (Green V - Subjects)
+            { text: "Fill in the blank: I want to be an actor, so I love ___ class.", category: "Vocabulary (Subjects)", color: 'Green', options: ["Drama", "History", "Math", "IT"] },
+            // Segment 26 (Yellow V - Verbs)
+            { text: "What is the word for seeing a person you knew before?", category: "Vocabulary (Verbs)", color: 'Yellow', options: ["recognize", "imagine", "believe", "suppose"] },
+            // Segment 27 (Red PP - Time Expressions)
+            { text: "They haven't seen her ___ Christmas.", category: "Present Perfect (for/since)", color: 'Red', options: ["since", "for", "just", "already"] },
+            // Segment 28 (Purple A - Articles)
+            { text: "She has ___ good idea.", category: "Articles (a, an, the, -)", color: 'Purple', options: ["a", "an", "the", "-"] },
+            // Segment 29 (Blue SP - Irregular Verb)
+            { text: "I ___ a sandwich for lunch. (verb: make)", category: "Simple Past", color: 'Blue', options: ["made", "make", "maked", "making"] },
+            // Segment 30 (Dark Blue SP - Irregular Verb)
+            { text: "Fill the blank: She ___ me a letter. (verb: send)", category: "Simple Past", color: 'Dark Blue', options: ["sent", "send", "sended", "sending"] },
+
+            // Segment 31 (Green V - Subjects)
+            { text: "Fill in the blank: I love singing in ___ class.", category: "Vocabulary (Subjects)", color: 'Green', options: ["Music", "English", "Spanish", "PE"] },
+            // Segment 32 (Yellow V - Verbs)
+            { text: "Fill in the blank: I can ___ flying.", category: "Vocabulary (Verbs)", color: 'Yellow', options: ["imagine", "think", "realize", "concentrate"] },
+            // Segment 33 (Red PP - Time Expressions)
+            { text: "Fill the blank: Have you ___ seen a dolphin?", category: "Present Perfect (ever/never)", color: 'Red', options: ["ever", "never", "just", "yet"] },
+            // Segment 34 (Purple A - Articles)
+            { text: "I don't go to ___ school on Sundays.", category: "Articles (a, an, the, -)", color: 'Purple', options: ["-", "the", "a", "an"] },
+            // Segment 35 (Blue SP - Regular Verb)
+            { text: "We ___ a big meal last Friday. (verb: cook)", category: "Simple Past", color: 'Blue', options: ["cooked", "cook", "cooks", "cooken"] },
+            // Segment 36 (Dark Blue SP - Regular Verb)
+            { text: "The train ___ late. (verb: arrive)", category: "Simple Past", color: 'Dark Blue', options: ["arrived", "arrive", "arrives", "arriving"] },
+            
+            // Segment 37 (Green V - Subjects)
+            { text: "What subject teaches you about kings and wars?", category: "Vocabulary (Subjects)", color: 'Green', options: ["History", "Geography", "Science", "IT"] },
+            // Segment 38 (Yellow V - Verbs)
+            { text: "Fill in the blank: I suddenly ___ I left my phone at home!", category: "Vocabulary (Verbs)", color: 'Yellow', options: ["realized", "guessed", "supposed", "believed"] },
+            // Segment 39 (Red PP - Time Expressions)
+            { text: "They have lived in the city ___ five months.", category: "Present Perfect (for/since)", color: 'Red', options: ["for", "since", "just", "yet"] },
+            // Segment 40 (Purple A - Articles)
+            { text: "We saw ___ beautiful birds yesterday.", category: "Articles (a, an, the, -)", color: 'Purple', options: ["-", "the", "a", "an"] },
+        ];
+        
+        // --- Rules for Incorrect Answers ---
+        const rulebook = {
+            'Vocabulary (Subjects)': {
+                rule: "Vocabulary check! Remember that **school subjects** are key words. Review the list and think about what you do in each class.",
+                motivation: "Every try is a step forward! Learning vocabulary takes practice. You'll nail it next time."
+            },
+            'Vocabulary (Verbs)': {
+                rule: "This is a **'verb about thinking'** check. Think about the meaning of the word: do you guess, remember, or believe?",
+                motivation: "Great effort! Mistakes show you're challenging yourself. Keep that focus and try again."
+            },
+            'Present Perfect (yet/already)': {
+                rule: "The Present Perfect uses **'yet'** at the end of questions or negative sentences, and **'already'** for affirmative sentences or to ask if something happened sooner than expected.",
+                motivation: "Don't stop now! Mastering these adverbs is a big step. Analyze the sentence structure and you'll find the pattern."
+            },
+            'Present Perfect (for/since)': {
+                rule: "Use **'for'** to talk about a duration of time (e.g., *for two weeks*). Use **'since'** to talk about the starting point of a period (e.g., *since 2020*).",
+                motivation: "That was close! Understanding *for* and *since* is crucial for the Present Perfect. Look closely at the time word provided."
+            },
+            'Present Perfect (ever/never)': {
+                rule: "Use **'ever'** in questions to ask if an action has happened at any time up to now. Use **'never'** to say an action has not happened at any time up to now.",
+                motivation: "You are learning quickly! The journey of language learning is full of small victories. You'll remember this rule now."
+            },
+            'Articles (a, an, the, -)': {
+                rule: "Remember: **'a/an'** for non-specific, singular, countable nouns. **'the'** for specific or unique things. Use **'-'** (no article) for general uncountable or plural nouns.",
+                motivation: "Good try! Articles are tricky, even for native speakers! Focus on whether the noun is countable and whether it's specific or general."
+            },
+            'Simple Past': {
+                rule: "This is the **Simple Past**. You must use the past tense of the main verb. Be careful: some verbs are **regular** (add *-ed*) and others are **irregular** (they change completely).",
+                motivation: "Learning past tense verbs takes repetition. Think about the base verb, and if it's irregular, try to recall its past form. You can do this!"
+            }
+        };
+
+
+        // Global questions state (MUST have 40 entries for segment mapping)
+        let questions = initialQuestions
+            .slice(0, segmentCount) 
+            .map((q, index) => ({
+                ...q,
+                id: index, 
+                isSolved: false, 
+                originalIndex: index, 
+                hexColor: segmentColorsMap[q.color],
+                // Store the definitive correct answer (first item in options array)
+                correctAnswer: q.options[0].toLowerCase().replace(/[^a-z0-9\s-]/g, '').trim(),
+                ruleCategory: q.category // Store category for rule lookup
+            }));
+
+
+        function drawWheel() {
+            // Adjust canvas size for responsiveness
+            const container = document.getElementById('spinnerContainer');
+            const size = container.clientWidth;
+            canvas.width = size;
+            canvas.height = size;
+            const center = size / 2;
+            const radius = size / 2 - 10; 
+
+            ctx.clearRect(0, 0, size, size);
+
+            for (let i = 0; i < segmentCount; i++) {
+                const startAngle = i * segmentAngle;
+                const endAngle = (i + 1) * segmentAngle;
+                
+                const questionData = questions.find(q => q.originalIndex === i); 
+                const isSolved = questionData ? questionData.isSolved : false;
+
+                // Color is gray if solved, otherwise use the question's defined color
+                const color = isSolved ? '#9ca3af' : questionData.hexColor; 
+
+                ctx.beginPath();
+                ctx.moveTo(center, center);
+                ctx.arc(center, center, radius, startAngle, endAngle);
+                ctx.closePath();
+                ctx.fillStyle = color;
+                ctx.fill();
+
+                // Draw segment border
+                ctx.strokeStyle = '#333';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+            }
+
+            // Draw the center circle
+            ctx.beginPath();
+            ctx.arc(center, center, 40, 0, 2 * Math.PI);
+            ctx.fillStyle = '#333';
+            ctx.fill();
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 5;
+            ctx.stroke();
+
+            // Draw the inner text
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 16px Inter';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('EFL', center, center);
+        }
+
+        function spinWheel() {
+            if (isSpinning) return;
+            
+            const unsolvedQuestions = questions.filter(q => !q.isSolved);
+
+            if (unsolvedQuestions.length === 0) {
+                showModal("Game Over!", "Congratulations! All 40 questions have been answered correctly!");
+                spinButton.disabled = true;
+                return;
+            }
+
+            isSpinning = true;
+            spinButton.disabled = true;
+            feedbackControls.classList.add('hidden'); // Hide controls while spinning
+            answerFeedback.textContent = ''; // Clear feedback
+            optionsContainer.innerHTML = ''; // Clear options
+            answerInput.value = ''; // Clear input field
+            
+            resultBox.style.backgroundColor = '#ffffff'; // Reset color
+            resultTopic.textContent = 'Topic: ...';
+            resultText.textContent = 'Spinning...';
+            currentQuestionId = null; 
+            document.getElementById('submitButton').disabled = false;
+
+            // 1. Select a random question from the unsolved list
+            const winningQuestion = unsolvedQuestions[Math.floor(Math.random() * unsolvedQuestions.length)];
+            const winningSegmentIndex = winningQuestion.originalIndex;
+            
+            // 2. Determine the target rotation angle using the segment's original index
+            const anglePerSegment = 360 / segmentCount;
+            const targetSegmentCenterAngle = 360 - (winningSegmentIndex * anglePerSegment + anglePerSegment / 2);
+            
+            // Add extra spins (10 full rotations) for effect
+            const extraSpins = 10 * 360; 
+            const finalAngle = extraSpins + targetSegmentCenterAngle; 
+
+            // Apply the transformation using CSS
+            const wheelContainer = document.getElementById('wheelCanvas');
+            wheelContainer.style.transition = `transform ${spinDuration / 1000}s cubic-bezier(0.2, 0.8, 0.7, 1)`;
+            wheelContainer.style.transform = `rotate(${finalAngle}deg)`;
+            
+            // 3. Display result after the spin time is over
+            setTimeout(() => {
+                isSpinning = false;
+                spinButton.disabled = false;
+                displayResult(winningQuestion);
+            }, spinDuration); 
+        }
+
+        // Fisher-Yates shuffle algorithm for randomizing array order
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function displayResult(question) {
+            if (question && !question.isSolved) {
+                currentQuestionColor = question.hexColor;
+                currentQuestionId = question.id;
+                currentCorrectAnswer = question.correctAnswer;
+                
+                // 1. Update result box color to match the segment
+                resultBox.style.backgroundColor = currentQuestionColor;
+
+                // 2. Update text content
+                resultTopic.textContent = `Topic: ${question.category}`;
+                resultText.textContent = question.text;
+                
+                // 3. Generate and display options
+                generateOptions(question.options);
+                feedbackControls.classList.remove('hidden'); 
+            } else {
+                resultTopic.textContent = "Topic: Solved!";
+                resultText.textContent = "This segment is already complete. Please spin again!";
+                currentQuestionId = null;
+                feedbackControls.classList.add('hidden');
+            }
+        }
+
+        function generateOptions(options) {
+            optionsContainer.innerHTML = ''; // Clear previous buttons
+            
+            // We use the full options list, but shuffle the presentation order
+            const shuffledOptions = shuffleArray([...options]); 
+
+            shuffledOptions.forEach(optionText => {
+                const button = document.createElement('button');
+                
+                // Use a standard visual display for the user (e.g., 'Did you eat pizza?')
+                let displayValue = optionText;
+                if (optionText === '-') {
+                    displayValue = 'No article (-)';
+                }
+
+                button.textContent = displayValue;
+                // Add disabled class to buttons to emphasize typing is required
+                button.className = 'option-button shadow-md hover:shadow-lg opacity-80 cursor-default';
+                button.disabled = true; 
+                
+                // Store the normalized value for checking
+                const checkValue = optionText.toLowerCase().replace(/[^a-z0-9\s-]/g, '').trim(); 
+                
+                optionsContainer.appendChild(button);
+            });
+        }
+
+        function submitAnswer() {
+            if (currentQuestionId === null) return;
+
+            const typedAnswer = answerInput.value.trim().toLowerCase().replace(/[^a-z0-9\s-]/g, '').trim();
+            answerInput.value = ''; // Clear input field
+
+            if (typedAnswer === '') {
+                answerFeedback.textContent = "Please type your answer first.";
+                answerFeedback.className = "text-center mt-4 font-semibold text-red-600";
+                return;
+            }
+            
+            const isCorrect = typedAnswer === currentCorrectAnswer;
+
+            if (isCorrect) {
+                markAnswer('correct');
+            } else {
+                markAnswer('incorrect');
+            }
+        }
+
+
+        function markAnswer(status) {
+            const questionIndex = questions.findIndex(q => q.id === currentQuestionId);
+            const question = questions[questionIndex];
+            
+            if (questionIndex === -1) return;
+
+            // Disable submit button immediately to prevent multiple submissions
+            document.getElementById('submitButton').disabled = true;
+
+            if (status === 'correct') {
+                question.isSolved = true;
+                drawWheel(); // Redraw to show the gray, solved segment
+                
+                // SUCCESS green flash
+                resultBox.style.backgroundColor = '#dcfce7'; 
+                
+                answerFeedback.textContent = "CORRECT! This question is removed from the wheel.";
+                answerFeedback.className = "text-center mt-4 font-semibold text-green-700";
+                resultText.textContent = "Well done! Click 'Spin the Wheel!' for the next challenge.";
+                
+                if (questions.every(q => q.isSolved)) {
+                    showModal("Game Over!", "Congratulations! You solved every question!");
+                    spinButton.disabled = true;
+                }
+                
+                // Keep controls visible, but reset state to wait for new spin
+                currentQuestionId = null;
+                
+            } else {
+                // INCORRECT red flash
+                resultBox.style.backgroundColor = '#fee2e2'; 
+                
+                const ruleInfo = rulebook[question.ruleCategory] || {
+                    rule: "A grammar rule was not found for this category. Review the question topic and try to recall the relevant rule!",
+                    motivation: "You hit an unexpected snag! That's okay—learning is about resilience. Keep your head up and try again on the next spin."
+                }; // <<< Safety check added here
+                
+                const formattedCorrectAnswer = currentCorrectAnswer.toUpperCase().replace('-', 'NO ARTICLE (-)');
+
+                // Combine feedback, rule, and motivation
+                answerFeedback.innerHTML = `
+                    <p class="text-xl text-red-700 mb-3">❌ INCORRECT</p>
+                    <p>The correct answer was: <strong>${formattedCorrectAnswer}</strong>.</p>
+                    <hr class="my-3 border-red-300">
+                    <p class="text-indigo-800 font-bold mb-1">Rule Review:</p>
+                    <p class="text-left mx-auto max-w-sm">${ruleInfo.rule}</p>
+                    <hr class="my-3 border-red-300">
+                    <p class="text-green-600 font-bold">${ruleInfo.motivation}</p>
+                    <p class="mt-2">The question remains on the wheel. Click 'Spin the Wheel!' to try again!</p>
+                `;
+                answerFeedback.className = "text-center mt-4 font-semibold text-red-700";
+                resultText.textContent = "Keep practicing! You learned something new!";
+                
+                // Keep controls visible, but reset state to wait for new spin
+                currentQuestionId = null;
+            }
+        }
+
+        function showModal(title, message) {
+            document.getElementById('modalTitle').textContent = title;
+            // Normalize "No article" display in the Game Over message
+            const formattedMessage = message.replace(/-/g, 'No article (-)');
+            document.getElementById('modalMessage').textContent = formattedMessage;
+            document.getElementById('messageModal').classList.remove('hidden');
+            document.getElementById('messageModal').classList.add('flex');
+        }
+
+        function closeModal() {
+            document.getElementById('messageModal').classList.add('hidden');
+            document.getElementById('messageModal').classList.remove('flex');
+        }
+        
+        // Initial setup
+        window.onload = function() {
+            drawWheel();
+            window.addEventListener('resize', drawWheel);
+        };
+    </script>
+</body>
+</html>
